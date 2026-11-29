@@ -81,6 +81,18 @@ const NODE = {
   },
 };
 
+/** NODE with its first line patched, for the SKU fallback cases. */
+function withFirstLine(patch: {
+  sku?: string | null;
+  variant?: { sku: string | null } | null;
+}) {
+  const [first, ...rest] = NODE.lineItems.nodes;
+  return {
+    ...NODE,
+    lineItems: { nodes: [{ ...first!, ...patch }, ...rest] },
+  };
+}
+
 describe("numericId", () => {
   it("takes the numeric id out of a GID", () => {
     // The webhook stores 5001; the Admin API says gid://shopify/Order/5001.
@@ -176,6 +188,26 @@ describe("toWebhookShape", () => {
     node.displayFinancialStatus = "EXPIRED";
 
     expect(parseOrder(toWebhookShape(node)).financialStatus).toBe("unknown");
+  });
+
+  it("takes the variant's current SKU when the line was placed without one", () => {
+    // Shopify freezes the SKU on the line at purchase; a store that adds SKUs
+    // later would otherwise never be able to file its open orders.
+    const node = withFirstLine({ sku: "", variant: { sku: "L12260002201" } });
+
+    expect(parseOrder(toWebhookShape(node)).lines[0]?.sku).toBe("L12260002201");
+  });
+
+  it("keeps the line's own SKU over the variant's", () => {
+    const node = withFirstLine({ variant: { sku: "RENAMED-LATER" } });
+
+    expect(parseOrder(toWebhookShape(node)).lines[0]?.sku).toBe("MAST-490");
+  });
+
+  it("leaves the line without a SKU when the variant has none either", () => {
+    const node = withFirstLine({ sku: null, variant: null });
+
+    expect(parseOrder(toWebhookShape(node)).lines[0]?.sku).toBe("");
   });
 });
 
