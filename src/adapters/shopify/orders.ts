@@ -47,6 +47,7 @@ const TAX_LINE_FIELDS = `#graphql
 const LINE_ITEM_FIELDS = `#graphql
   id
   sku
+  variant { sku }
   title
   name
   quantity
@@ -280,6 +281,7 @@ const orderNode = z.object({
       z.object({
         id: z.string(),
         sku: z.string().nullish(),
+        variant: z.object({ sku: z.string().nullish() }).nullish(),
         title: z.string().nullish(),
         name: z.string().nullish(),
         quantity: z.number(),
@@ -514,7 +516,7 @@ export function toWebhookShape(node: OrderNode): Record<string, unknown> {
       : null,
     line_items: node.lineItems.nodes.map((line) => ({
       id: numericId(line.id),
-      sku: line.sku ?? null,
+      sku: lineSkuOf(line),
       title: line.title ?? null,
       name: line.name ?? null,
       quantity: line.quantity,
@@ -524,6 +526,24 @@ export function toWebhookShape(node: OrderNode): Record<string, unknown> {
       tax_lines: taxLinesOf(line.taxLines),
     })),
   };
+}
+
+/**
+ * The SKU an order line is filed under.
+ *
+ * Shopify copies the variant's SKU onto the line when the order is placed and
+ * never updates it. A store that adds SKUs after its first orders (LISA
+ * Windsurfing did) is left with open orders whose lines carry none, and those
+ * can never be matched to a MetaKocka product. Falling back to the variant's
+ * current SKU lets the next reconciliation file them. The line's own SKU still
+ * wins whenever it has one, so a SKU changed later does not rewrite history.
+ */
+function lineSkuOf(line: {
+  sku?: string | null;
+  variant?: { sku?: string | null } | null;
+}): string | null {
+  if (line.sku?.trim()) return line.sku;
+  return line.variant?.sku?.trim() ? line.variant.sku : (line.sku ?? null);
 }
 
 /**
