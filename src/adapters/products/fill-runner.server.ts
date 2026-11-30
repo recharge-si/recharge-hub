@@ -17,12 +17,8 @@ import {
   runClaudePool,
   type ClaudePoolResult,
 } from "~/adapters/ai/claude-pool.server";
-import {
-  activeAttributes,
-  isWithin,
-  pathOf,
-} from "~/domain/attributes/resolve";
-import { RIG_TYPES, type RigTypeId } from "~/domain/attributes/rig-pack";
+import { activeAttributes, pathOf } from "~/domain/attributes/resolve";
+import type { RigTypeId } from "~/domain/attributes/rig-pack";
 import {
   assignableTypes,
   attributeFields,
@@ -36,6 +32,7 @@ import {
   FILL_ATTRIBUTE_LIMIT,
   buildFillPrompt,
   parseFillReply,
+  allowedTypeIds,
 } from "~/domain/products/fill";
 import { typeForProduct } from "~/domain/products/workspace";
 import { serviceToken } from "~/domain/types";
@@ -94,24 +91,6 @@ export interface FillRunSummary {
 
 const realSleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/** The type ids a `--types` filter allows: each named rig type and everything beneath it. */
-function allowedTypeIds(
-  schema: Awaited<ReturnType<typeof getAttributeSchema>>["schema"],
-  wanted: readonly RigTypeId[] | null,
-): Set<string> | null {
-  if (wanted === null) return null;
-  const roots = RIG_TYPES.filter((rig) => wanted.includes(rig.id))
-    .map((rig) =>
-      schema.types.find((t) => t.name.toLowerCase() === rig.name.toLowerCase()),
-    )
-    .flatMap((type) => (type ? [type.id] : []));
-  return new Set(
-    schema.types
-      .filter((type) => roots.some((root) => isWithin(schema, type.id, root)))
-      .map((type) => type.id),
-  );
-}
 
 export async function runFill(
   options: FillRunOptions,

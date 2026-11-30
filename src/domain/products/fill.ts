@@ -1,4 +1,8 @@
+import { isWithin } from "~/domain/attributes/resolve";
+import { RIG_TYPES, type RigTypeId } from "~/domain/attributes/rig-pack";
+import type { AttributeSchema } from "~/domain/attributes/types";
 import { extractJson } from "~/domain/extract-json";
+import { DISCIPLINE_TYPE_NAME, ROLE_TYPE_NAMES } from "~/domain/rig/keys";
 import type {
   AttributeField,
   AttributeInputs,
@@ -145,4 +149,52 @@ export function parseFillReply(
     valid: true,
     values: suggestedValues(fields, before, variantIds, parsed.data),
   };
+}
+
+/**
+ * The plan type names a `--types` id stands for: the rig engine's own names
+ * (domain/rig/keys.ts ROLE_TYPE_NAMES), so "bases" is the mast bases and
+ * extensions whatever the plan calls them, plus the rig pack's name.
+ */
+const FILL_TYPE_NAMES: Readonly<Record<RigTypeId, readonly string[]>> = {
+  boards: ROLE_TYPE_NAMES.board,
+  sails: ROLE_TYPE_NAMES.sail,
+  masts: ROLE_TYPE_NAMES.mast,
+  booms: ROLE_TYPE_NAMES.boom,
+  bases: [...ROLE_TYPE_NAMES.base, ...ROLE_TYPE_NAMES.extension],
+  fins: ROLE_TYPE_NAMES.fin,
+  harnesses: ["Harnesses"],
+};
+
+/**
+ * The type ids a `--types` filter allows: each named rig type and everything
+ * beneath it. The rig is windsurf, and a plan has Boards and Masts under other
+ * sports too (SUP, Wing, Foil), so a name counts only under the Windsurf type
+ * when the plan has one; every type of that name otherwise.
+ */
+export function allowedTypeIds(
+  schema: AttributeSchema,
+  wanted: readonly RigTypeId[] | null,
+): Set<string> | null {
+  if (wanted === null) return null;
+  const lower = (s: string) => s.trim().toLowerCase();
+  const disciplines = schema.types.filter(
+    (t) => lower(t.name) === lower(DISCIPLINE_TYPE_NAME),
+  );
+  const inDiscipline = (typeId: string) =>
+    disciplines.length === 0 ||
+    disciplines.some((d) => isWithin(schema, typeId, d.id));
+  const names = new Set(
+    RIG_TYPES.filter((rig) => wanted.includes(rig.id)).flatMap((rig) =>
+      [rig.name, ...FILL_TYPE_NAMES[rig.id]].map(lower),
+    ),
+  );
+  const roots = schema.types
+    .filter((t) => names.has(lower(t.name)) && inDiscipline(t.id))
+    .map((t) => t.id);
+  return new Set(
+    schema.types
+      .filter((type) => roots.some((root) => isWithin(schema, type.id, root)))
+      .map((type) => type.id),
+  );
 }
