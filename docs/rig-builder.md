@@ -378,9 +378,16 @@ strings, pounds and inches and Beaufort converted in code, out-of-range values
   The SDK answers 400 for a bad signature; the routes turn every failure into 401.
 - `Dockerfile` (runtime stage): `python3`, `claude` pinned by
   `CLAUDE_CODE_VERSION`, the vendored `ops/claude-pool/claude-pool` (0.16.2, pinned
-  by `CLAUDE_POOL_SHA256`). **Not built or run yet**; whether the native `claude`
-  runs on Alpine (musl) is unverified. If not, move the runtime stage to
-  `node:22-bookworm-slim`.
+  by `CLAUDE_POOL_SHA256`). Runs on Alpine (musl) in production. The pinned
+  `claude` must list `--tools` in its help or the builder will not turn on
+  (`claudeSupportsToolsFlag`): 2.1.312 accepts the flag but hides it, so the pin
+  is 2.1.332, which lists it. Checked 2026-12-01 with the hub's exact arguments
+  (`claudePoolArgs`): asked which tools it could call, the model answered NONE;
+  without `--strict-mcp-config` an account's MCP connectors would still load, so
+  that flag stays.
+- **Pool accounts on the server (open, 2026-12-01):** the mounted directory
+  (`/srv/recharge-hub/data/claude-pool`) is empty, so `claude` in the container is
+  not logged in and `/explain` cannot answer. Build and verify do not call a model.
 - `docker-compose.yml` (web): the pool directory mounted read-only at
   `/run/claude-pool` (host path `CLAUDE_POOL_DIR_HOST`, default `./data/claude-pool`)
   and a writable volume for `CLAUDE_POOL_STATE` and `CLAUDE_POOL_LOG`. The worker

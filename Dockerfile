@@ -23,11 +23,13 @@ RUN apk add --no-cache openssl
 # The rig builder asks a model through claude-pool (docs/rig-builder.md §
 # Image). claude-pool is a single Python script, vendored in ops/claude-pool and
 # pinned by hash; the `claude` CLI is pinned by version. The native `claude`
-# binary needs libgcc, libstdc++ and ripgrep on Alpine (musl). UNVERIFIED: this
-# stage has not been built or run; if `claude` does not start on musl, switch
-# this stage to node:22-bookworm-slim (apt-get install python3 ripgrep) and keep
-# the rest as it is.
-ARG CLAUDE_CODE_VERSION=2.1.312
+# binary needs libgcc, libstdc++ and ripgrep on Alpine (musl); it runs in
+# production (2.1.312 answered `claude --version` there on 2026-12-01).
+# The pinned version must list `--tools` in `claude --help`: the hub refuses to
+# turn the rig builder on otherwise (claudeSupportsToolsFlag). 2.1.312 accepts
+# the flag but no longer lists it; 2.1.332 lists it, and with the hub's own
+# arguments (claudePoolArgs) the model reported no tools at all, MCP included.
+ARG CLAUDE_CODE_VERSION=2.1.332
 ARG CLAUDE_POOL_SHA256=2bf027531d540cf010c915e0130cf49ddeaadfb36a3cdcfd0ed0429633598eb8
 RUN apk add --no-cache python3 libgcc libstdc++ ripgrep \
  && npm install -g --no-audit --no-fund @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} \
