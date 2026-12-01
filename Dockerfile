@@ -37,7 +37,11 @@ RUN apk add --no-cache python3 libgcc libstdc++ ripgrep \
 ENV USE_BUILTIN_RIPGREP=0
 COPY ops/claude-pool/claude-pool /usr/local/bin/claude-pool
 RUN echo "${CLAUDE_POOL_SHA256}  /usr/local/bin/claude-pool" | sha256sum -c - \
- && chmod 755 /usr/local/bin/claude-pool
+ && chmod 755 /usr/local/bin/claude-pool \
+ && mkdir -p /var/lib/claude-pool && chown node:node /var/lib/claude-pool
+# claude-pool writes its usage state there as the app user (node). A new named
+# volume takes this ownership; one made by an older image is root's and needs
+# `chown -R node:node /var/lib/claude-pool` once (done on t4a 2026-12-01).
 WORKDIR /app
 
 ENV NODE_ENV=production
