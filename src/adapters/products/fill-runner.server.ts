@@ -17,12 +17,8 @@ import {
   runClaudePool,
   type ClaudePoolResult,
 } from "~/adapters/ai/claude-pool.server";
-import {
-  activeAttributes,
-  isWithin,
-  pathOf,
-} from "~/domain/attributes/resolve";
-import { RIG_TYPES, type RigTypeId } from "~/domain/attributes/rig-pack";
+import { activeAttributes, pathOf } from "~/domain/attributes/resolve";
+import type { RigTypeId } from "~/domain/attributes/rig-pack";
 import {
   assignableTypes,
   attributeFields,
@@ -36,6 +32,7 @@ import {
   FILL_ATTRIBUTE_LIMIT,
   buildFillPrompt,
   parseFillReply,
+  allowedTypeIds,
 } from "~/domain/products/fill";
 import { typeForProduct } from "~/domain/products/workspace";
 import { serviceToken } from "~/domain/types";
@@ -66,6 +63,13 @@ export interface FillRunOptions {
   types: readonly RigTypeId[] | null;
   /** Stop after asking about this many products; null is the whole catalogue. */
   limit: number | null;
+  /**
+   * Ask products again whose earlier answer was applied or discarded (the plan
+   * may have new empty fields since); one in flight or waiting for review is
+   * still passed over. Only empty fields are ever asked, so nothing filled is
+   * overwritten.
+   */
+  again?: boolean;
   concurrency: number;
   model?: string;
   timeoutMs?: number;
@@ -94,24 +98,6 @@ export interface FillRunSummary {
 
 const realSleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/** The type ids a `--types` filter allows: each named rig type and everything beneath it. */
-function allowedTypeIds(
-  schema: Awaited<ReturnType<typeof getAttributeSchema>>["schema"],
-  wanted: readonly RigTypeId[] | null,
-): Set<string> | null {
-  if (wanted === null) return null;
-  const roots = RIG_TYPES.filter((rig) => wanted.includes(rig.id))
-    .map((rig) =>
-      schema.types.find((t) => t.name.toLowerCase() === rig.name.toLowerCase()),
-    )
-    .flatMap((type) => (type ? [type.id] : []));
-  return new Set(
-    schema.types
-      .filter((type) => roots.some((root) => isWithin(schema, type.id, root)))
-      .map((type) => type.id),
-  );
-}
 
 export async function runFill(
   options: FillRunOptions,
@@ -330,7 +316,9 @@ export async function runFill(
   walk: for (;;) {
     if (options.shouldStop?.()) break;
     const page: { ids: string[]; next: string | null } =
-      await nextUnaskedProducts(principal, after, PAGE);
+      await nextUnaskedProducts(principal, after, PAGE, {
+        again: options.again ?? false,
+      });
     if (page.ids.length > 0) {
       const rows = await catalogueForFill(principal, page.ids);
       const chosen = await assignmentsFor(principal, page.ids);
