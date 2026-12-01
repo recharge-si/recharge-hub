@@ -375,6 +375,8 @@ export async function readyAutofillProductIds(
  * overwritten. A failed one is asked again.
  */
 const ASKED = ["queued", "running", "ready", "applied", "discarded"];
+/** With `again`: only what is in flight or waiting for review counts as asked. */
+const IN_HAND = ["queued", "running", "ready"];
 
 /** Catalogue products read per look-up while walking it. */
 const WALK_PAGE = 200;
@@ -389,7 +391,9 @@ export async function nextUnaskedProducts(
   principal: Principal,
   after: string | null,
   limit: number,
+  options: { again?: boolean } = {},
 ): Promise<{ ids: string[]; next: string | null }> {
+  const statuses = options.again ? IN_HAND : ASKED;
   const shopId = await shopIdOf(principal);
   const ids: string[] = [];
   let cursor = after;
@@ -410,7 +414,7 @@ export async function nextUnaskedProducts(
           where: {
             shopId,
             productId: { in: page.map((row) => row.shopifyProductId) },
-            status: { in: ASKED },
+            status: { in: statuses },
           },
           select: { productId: true },
         })

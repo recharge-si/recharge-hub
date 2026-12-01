@@ -638,7 +638,10 @@ npm run fill:attributes -- --shop ... --limit 50      # the same, as an npm scri
   Wing and Foil have Boards and Masts too, and `bases` is the mast bases and
   extensions by the rig engine's names, `domain/products/fill.ts`
   `allowedTypeIds`),
-  `--limit N`, `--concurrency 1..10` (default 2), `--model`, `--timeout`.
+  `--again` (also ask products whose earlier answer was applied or discarded,
+  for fields that are still empty, e.g. after the plan gained fields; one in
+  flight or waiting for review is still passed over), `--limit N`,
+  `--concurrency 1..10` (default 2), `--model`, `--timeout`.
 - **What it asks.** For each catalogue product with a plan type (chosen,
   matched by category, or by Shopify product type), the empty attributes of
   that type (`attributesToFill`), at most 20 per call, one call per product.

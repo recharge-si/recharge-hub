@@ -63,6 +63,13 @@ export interface FillRunOptions {
   types: readonly RigTypeId[] | null;
   /** Stop after asking about this many products; null is the whole catalogue. */
   limit: number | null;
+  /**
+   * Ask products again whose earlier answer was applied or discarded (the plan
+   * may have new empty fields since); one in flight or waiting for review is
+   * still passed over. Only empty fields are ever asked, so nothing filled is
+   * overwritten.
+   */
+  again?: boolean;
   concurrency: number;
   model?: string;
   timeoutMs?: number;
@@ -309,7 +316,9 @@ export async function runFill(
   walk: for (;;) {
     if (options.shouldStop?.()) break;
     const page: { ids: string[]; next: string | null } =
-      await nextUnaskedProducts(principal, after, PAGE);
+      await nextUnaskedProducts(principal, after, PAGE, {
+        again: options.again ?? false,
+      });
     if (page.ids.length > 0) {
       const rows = await catalogueForFill(principal, page.ids);
       const chosen = await assignmentsFor(principal, page.ids);

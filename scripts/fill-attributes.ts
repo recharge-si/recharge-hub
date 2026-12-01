@@ -18,10 +18,11 @@ import { RIG_TYPES, type RigTypeId } from "~/domain/attributes/rig-pack";
  * already answered are not asked twice. Nothing is written to Shopify.
  */
 
-const USAGE = `Usage: fill-attributes --shop <domain> [--types sails,masts] [--limit N] [--concurrency N] [--model <alias>] [--timeout <seconds>]
+const USAGE = `Usage: fill-attributes --shop <domain> [--types sails,masts] [--again] [--limit N] [--concurrency N] [--model <alias>] [--timeout <seconds>]
 
   --shop         the shop's myshopify domain (required)
   --types        only these rig types: ${RIG_TYPES.map((t) => t.id).join(", ")}
+  --again        also ask products answered before (applied or discarded), for fields still empty
   --limit        ask about at most N products this run
   --concurrency  calls in flight, 1 to 10 (default 2)
   --model        passed to claude as --model
@@ -50,6 +51,7 @@ async function main(): Promise<number> {
     options: {
       shop: { type: "string" },
       types: { type: "string" },
+      again: { type: "boolean" },
       limit: { type: "string" },
       concurrency: { type: "string" },
       model: { type: "string" },
@@ -103,6 +105,7 @@ async function main(): Promise<number> {
   const summary = await runFill({
     shopDomain: shop,
     types,
+    again: values.again ?? false,
     limit,
     concurrency,
     ...(values.model ? { model: values.model } : {}),

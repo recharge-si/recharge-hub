@@ -82,11 +82,14 @@ vi.mock("~/adapters/db/repositories/product-autofill.server", () => ({
     principal: Principal,
     after: string | null,
     limit: number,
+    options: { again?: boolean } = {},
   ) => {
     note(principal);
     const ids = state.products
       .map((p) => p.id)
-      .filter((id) => (after === null || id > after) && !isAsked(id))
+      .filter(
+        (id) => (after === null || id > after) && !isAsked(id, options.again),
+      )
       .slice(0, limit);
     const last = ids.at(-1) ?? null;
     return { ids, next: ids.length === limit ? last : null };
@@ -173,9 +176,10 @@ vi.mock("~/adapters/db/repositories/rig-catalogue.server", () => ({
   },
 }));
 
-function isAsked(id: string): boolean {
+function isAsked(id: string, again = false): boolean {
   const row = state.rows.get(id);
-  return row !== undefined && row.status !== "failed";
+  if (row === undefined || row.status === "failed") return false;
+  return again ? ["queued", "running", "ready"].includes(row.status) : true;
 }
 
 const { runFill, MAX_ATTEMPTS } =
@@ -297,6 +301,21 @@ describe("runFill", () => {
     const summary = await runFill({ ...base, types: ["masts"] });
     expect(summary.asked).toBe(0);
     expect(state.rows.size).toBe(0);
+  });
+
+  it("asks an answered product again with --again, never one waiting for review", async () => {
+    script(reply({ attributeId: "rig_sail_category", value: "surf" }));
+    state.products = [{ id: "p1", productType: "Sails" }];
+    await runFill(base);
+    expect(state.rows.get("p1")?.status).toBe("discarded");
+    expect((await runFill(base)).asked).toBe(0);
+
+    script(reply(category));
+    const again = await runFill({ ...base, again: true });
+    expect(again.asked).toBe(1);
+    expect(state.rows.get("p1")?.status).toBe("ready");
+    // Now waiting for review: even --again leaves it alone.
+    expect((await runFill({ ...base, again: true })).asked).toBe(0);
   });
 
   it("stops at --limit", async () => {
