@@ -5,17 +5,15 @@ import { allowedTypeIds } from "~/domain/products/fill";
 
 function plan(rows: Array<[id: string, name: string, parent: string | null]>) {
   const schema = emptySchema();
-  schema.types = rows.map(
-    ([id, name, parentId], i): ProductType => ({
-      id,
-      name,
-      parentId,
-      leaf: true,
-      sortOrder: (i + 1) * 1000,
-      shopifyCategory: "",
-      archetype: "",
-    }),
-  );
+  schema.types = rows.map(([id, name, parentId], i): ProductType => ({
+    id,
+    name,
+    parentId,
+    leaf: true,
+    sortOrder: (i + 1) * 1000,
+    shopifyCategory: "",
+    archetype: "",
+  }));
   return schema;
 }
 
